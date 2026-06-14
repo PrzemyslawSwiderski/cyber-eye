@@ -56,6 +56,7 @@ class VideoActivity : ComponentActivity() {
                                     surfaceView = this
                                     holder.addCallback(object : SurfaceHolder.Callback {
                                         override fun surfaceCreated(holder: SurfaceHolder) {
+                                            if (h264Decoder != null) return
                                             h264Decoder = H264Decoder(holder.surface)
                                             viewModel.startVideo(h264Decoder!!)
                                         }

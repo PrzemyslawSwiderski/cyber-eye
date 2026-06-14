@@ -7,9 +7,15 @@ import android.view.Surface
 import com.pswidersk.cybereyeapp.TAG
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
+private const val DEFAULT_WIDTH = 1280
+
+private const val DEFAULT_HEIGHT = 720
 
 class H264Decoder(surface: Surface) {
-    private val codec: MediaCodec
+
+    private val codecRef = AtomicReference(createCodec(surface))
     private val nalQueue = LinkedBlockingQueue<ByteArray>(60)
     private val startCode = byteArrayOf(0x00, 0x00, 0x00, 0x01)
 
@@ -22,18 +28,27 @@ class H264Decoder(surface: Surface) {
     private var lastSps: ByteArray? = null
     private var lastPps: ByteArray? = null
 
+    private val inputThread = Thread { feedInput() }.apply { name = "H264-input" }
+    private val outputThread = Thread { drainOutput() }.apply { name = "H264-output" }
+
     init {
-        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, 1280, 960)
+        inputThread.start()
+        outputThread.start()
+    }
+
+    private fun createCodec(surface: Surface): MediaCodec {
+        val format = MediaFormat.createVideoFormat(
+            MediaFormat.MIMETYPE_VIDEO_AVC,
+            DEFAULT_WIDTH, DEFAULT_HEIGHT
+        )
         format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 512 * 1024)
         format.setInteger(MediaFormat.KEY_PRIORITY, 0)
         format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
 
-        codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        val codec = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         codec.configure(format, surface, null, 0)
         codec.start()
-
-        Thread { feedInput() }.apply { name = "H264-input"; start() }
-        Thread { drainOutput() }.apply { name = "H264-output"; start() }
+        return codec
     }
 
     fun decode(nalUnit: ByteArray) {
@@ -45,6 +60,26 @@ class H264Decoder(surface: Surface) {
         }
     }
 
+    fun release() {
+        isRunning = false
+        nalQueue.clear()
+        inputThread.interrupt()
+        outputThread.interrupt()
+        releaseCodec(codecRef.getAndSet(null))
+    }
+
+    private fun releaseCodec(codec: MediaCodec?) {
+        codec ?: return
+        try {
+            codec.stop()
+        } catch (_: Exception) {
+        }
+        try {
+            codec.release()
+        } catch (_: Exception) {
+        }
+    }
+
     private fun feedInput() {
         while (isRunning) {
             try {
@@ -52,16 +87,9 @@ class H264Decoder(surface: Surface) {
                 val type = nalUnit[0].toInt() and 0x1F
 
                 when (type) {
-                    7 -> {
-                        lastSps = nalUnit; continue
-                    }
-
-                    8 -> {
-                        lastPps = nalUnit; continue
-                    }
-
+                    7 -> lastSps = nalUnit
+                    8 -> lastPps = nalUnit
                     5 -> {
-                        // IDR received - prepend SPS+PPS if waiting
                         if (waitingForIdr) {
                             Log.i(TAG, "IDR received, resyncing codec")
                             lastSps?.let { feedToCodec(it, MediaCodec.BUFFER_FLAG_CODEC_CONFIG) }
@@ -71,11 +99,7 @@ class H264Decoder(surface: Surface) {
                         feedToCodec(nalUnit, 0)
                     }
 
-                    else -> {
-                        if (!waitingForIdr) {
-                            feedToCodec(nalUnit, 0)
-                        }
-                    }
+                    else -> if (!waitingForIdr) feedToCodec(nalUnit, 0)
                 }
             } catch (e: Exception) {
                 if (isRunning) Log.e(TAG, "feedInput error", e)
@@ -84,6 +108,7 @@ class H264Decoder(surface: Surface) {
     }
 
     private fun feedToCodec(nalUnit: ByteArray, flags: Int) {
+        val codec = codecRef.get() ?: return
         try {
             val index = codec.dequeueInputBuffer(10000)
             if (index < 0) {
@@ -116,9 +141,8 @@ class H264Decoder(surface: Surface) {
         waitingForIdr = true
         nalQueue.clear()
         try {
-            codec.flush()
+            codecRef.get()?.flush()
         } catch (_: Exception) {
-            // Ignore flush errors during shutdown
         }
     }
 
@@ -126,39 +150,17 @@ class H264Decoder(surface: Surface) {
         val info = MediaCodec.BufferInfo()
         while (isRunning) {
             try {
+                val codec = codecRef.get() ?: return
                 val outIndex = codec.dequeueOutputBuffer(info, 10000)
                 when {
-                    outIndex >= 0 -> {
-                        codec.releaseOutputBuffer(outIndex, true)
-                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
-                            Log.d(TAG, "EOS received")
-                            break
-                        }
-                    }
-
+                    outIndex >= 0 -> codec.releaseOutputBuffer(outIndex, true)
                     outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         Log.d(TAG, "Format changed: ${codec.outputFormat}")
                     }
                 }
             } catch (e: Exception) {
                 if (isRunning) Log.e(TAG, "drainOutput error", e)
-                break
             }
-        }
-    }
-
-    fun release() {
-        isRunning = false
-        nalQueue.clear()
-        try {
-            codec.stop()
-        } catch (_: Exception) {
-            // Ignore
-        }
-        try {
-            codec.release()
-        } catch (_: Exception) {
-            // Ignore
         }
     }
 }

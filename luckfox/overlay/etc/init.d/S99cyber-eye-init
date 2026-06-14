@@ -5,38 +5,44 @@ FIFO=/tmp/venc.h264
 VENC_PIDFILE=/var/run/venc.pid
 APP_PIDFILE=/var/run/cuber-eye.pid
 
+ensure_fifo() {
+    if [ -e "$FIFO" ] && [ ! -p "$FIFO" ]; then
+        rm -f "$FIFO"
+    fi
+    [ -p "$FIFO" ] || mkfifo "$FIFO"
+}
+
+start_procs() {
+    python /cyber-eye/app.py &
+    echo $! > "$APP_PIDFILE"
+
+    rk_log_level=6 rt_log_path=/tmp/venc.log rt_log_size=264000 cyber_eye_bind -I 0 -w 1280 -h 720 -o "$FIFO" -a /etc/iqfiles/ &
+    echo $! > "$VENC_PIDFILE"
+}
+
+stop_procs() {
+    [ -f "$VENC_PIDFILE" ] && kill -9 "$(cat $VENC_PIDFILE)" 2>/dev/null && rm -f "$VENC_PIDFILE"
+    [ -f "$APP_PIDFILE" ]  && kill    "$(cat $APP_PIDFILE)"  2>/dev/null && rm -f "$APP_PIDFILE"
+}
+
 case $1 in
-
 start)
-	echo "Starting Cyber App..."
-
-	# Setting calibration params
-	v4l2-ctl -d /dev/v4l-subdev2 --set-ctrl=exposure=700,analogue_gain=7700,horizontal_flip=1,vertical_flip=1
-
-	if [ -p "$FIFO" ]; then
-		: # already a fifo, fine
-	elif [ -e "$FIFO" ]; then
-		rm -f "$FIFO"
-		mkfifo "$FIFO"
-	else
-		mkfifo "$FIFO"
-	fi
-
-	# start python reader first so the fifo open() doesn't block forever
-	python /cyber-eye/app.py &
-	echo $! >"$APP_PIDFILE"
-
-	simple_vi_bind_venc -I 1 -w 1920 -h 1080 -e h264 -o "$FIFO" &
-	echo $! >"$VENC_PIDFILE"
-	;;
-
+    echo "Starting Cyber App..."
+    ensure_fifo
+    start_procs
+    ;;
 stop)
-	echo "Stopping Cyber App..."
-	[ -f "$VENC_PIDFILE" ] && kill "$(cat $VENC_PIDFILE)" 2>/dev/null && rm -f "$VENC_PIDFILE"
-	[ -f "$APP_PIDFILE" ] && kill "$(cat $APP_PIDFILE)" 2>/dev/null && rm -f "$APP_PIDFILE"
-	;;
-
+    echo "Stopping Cyber App..."
+    stop_procs
+    ;;
+reload)
+    echo "Reloading Cyber App..."
+    stop_procs
+    ensure_fifo
+    start_procs
+    ;;
 *)
-	exit 1
-	;;
+    echo "Usage: $0 {start|stop|reload}"
+    exit 1
+    ;;
 esac

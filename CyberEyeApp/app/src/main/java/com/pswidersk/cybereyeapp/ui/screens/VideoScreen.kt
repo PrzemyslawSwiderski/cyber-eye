@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
@@ -33,19 +34,26 @@ fun VideoScreen(onScreenshot: () -> Unit = {}) {
     var showControlPanel by remember { mutableStateOf(false) }
     var showStatsPanel by remember { mutableStateOf(true) }
 
+    val buttonTouchSize = 64.dp
+    val iconVisualSize = 32.dp
+
     Box(modifier = Modifier.fillMaxSize()) {
 
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(horizontal = 70.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.Top
+                .padding(horizontal = 56.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onScreenshot) {
+            IconButton(
+                onClick = onScreenshot,
+                modifier = Modifier.size(buttonTouchSize)
+            ) {
                 Icon(
                     imageVector = Icons.Default.Favorite,
                     contentDescription = "Take screenshot",
-                    tint = CyberRed
+                    tint = CyberRed,
+                    modifier = Modifier.size(iconVisualSize)
                 )
             }
         }
@@ -53,8 +61,8 @@ fun VideoScreen(onScreenshot: () -> Unit = {}) {
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(16.dp),
-            verticalAlignment = Alignment.Top
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             AnimatedVisibility(
                 visible = showControlPanel,
@@ -64,11 +72,15 @@ fun VideoScreen(onScreenshot: () -> Unit = {}) {
                 ControlPanel()
             }
 
-            IconButton(onClick = { showControlPanel = !showControlPanel }) {
+            IconButton(
+                onClick = { showControlPanel = !showControlPanel },
+                modifier = Modifier.size(buttonTouchSize)
+            ) {
                 Icon(
                     imageVector = Icons.Default.Settings,
                     contentDescription = "Settings",
-                    tint = CyberRed
+                    tint = CyberRed,
+                    modifier = Modifier.size(iconVisualSize)
                 )
             }
         }
@@ -76,16 +88,18 @@ fun VideoScreen(onScreenshot: () -> Unit = {}) {
         Row(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(horizontal = 70.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.Bottom
+                .padding(horizontal = 56.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(
-                onClick = { AppState.requestVideoReload() }
+                onClick = { AppState.requestVideoReload() },
+                modifier = Modifier.size(buttonTouchSize)
             ) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
                     contentDescription = "Restart stream",
-                    tint = CyberRed
+                    tint = CyberRed,
+                    modifier = Modifier.size(iconVisualSize)
                 )
             }
         }
@@ -93,8 +107,8 @@ fun VideoScreen(onScreenshot: () -> Unit = {}) {
         Row(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(16.dp),
-            verticalAlignment = Alignment.Bottom
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             AnimatedVisibility(
                 visible = showStatsPanel,
@@ -103,11 +117,15 @@ fun VideoScreen(onScreenshot: () -> Unit = {}) {
             ) {
                 StatsPanel()
             }
-            IconButton(onClick = { showStatsPanel = !showStatsPanel }) {
+            IconButton(
+                onClick = { showStatsPanel = !showStatsPanel },
+                modifier = Modifier.size(buttonTouchSize)
+            ) {
                 Icon(
                     imageVector = Icons.Default.Info,
                     contentDescription = "Info",
-                    tint = CyberRed
+                    tint = CyberRed,
+                    modifier = Modifier.size(iconVisualSize)
                 )
             }
         }
