@@ -26,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,13 +59,6 @@ fun FilesSection() {
                 .onSuccess { result ->
                     files.clear()
                     files.addAll(result.sortedWith(compareBy({ !it.dir }, { it.name })))
-                }
-                .onFailure {
-                    Toast.makeText(
-                        context,
-                        "Failed to list files: ${it.message}",
-                        Toast.LENGTH_SHORT
-                    ).show()
                 }
             isLoading = false
         }
@@ -140,8 +132,6 @@ fun FilesSection() {
             isLoading = false
         }
     }
-
-    LaunchedEffect(Unit) { loadFiles() }
 
     Column {
         Row(

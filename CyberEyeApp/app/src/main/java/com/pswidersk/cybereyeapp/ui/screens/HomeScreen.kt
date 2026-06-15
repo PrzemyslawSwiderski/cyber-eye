@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.pswidersk.cybereyeapp.ui.components.CameraHeaderSection
 import com.pswidersk.cybereyeapp.ui.components.CameraRebootSection
 import com.pswidersk.cybereyeapp.ui.components.FilesSection
-import com.pswidersk.cybereyeapp.ui.components.HotspotDevicesSection
+import com.pswidersk.cybereyeapp.ui.components.NetworkDevicesSection
 import com.pswidersk.cybereyeapp.ui.components.IpConnectionSection
 import com.pswidersk.cybereyeapp.ui.components.MusicControlSection
 import com.pswidersk.cybereyeapp.ui.components.SectionDivider
@@ -58,7 +58,7 @@ fun HomeScreen(
                 WifiSection()
                 SectionDivider()
 
-                HotspotDevicesSection()
+                NetworkDevicesSection()
                 SectionDivider()
 
                 MusicControlSection()

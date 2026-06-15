@@ -16,3 +16,4 @@ local.properties
 .idea
 .kotlin
 app/build
+release
