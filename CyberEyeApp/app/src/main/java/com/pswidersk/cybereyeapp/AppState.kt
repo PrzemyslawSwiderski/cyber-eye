@@ -5,12 +5,11 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import com.pswidersk.cybereyeapp.h264.RtpStats
 import com.pswidersk.cybereyeapp.model.CameraInfoResponse
-import com.pswidersk.cybereyeapp.model.CameraStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 const val TAG = "CyberEye"
-const val DEFAULT_IP = "192.168.1.17"
+const val DEFAULT_IP = "192.168.1.15"
 const val ACCESS_POINT_IP = "192.168.4.1"
 const val CONTROL_PORT = 3334
 

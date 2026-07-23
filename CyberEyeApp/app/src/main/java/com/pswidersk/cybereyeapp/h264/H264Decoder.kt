@@ -1,19 +1,30 @@
 package com.pswidersk.cybereyeapp.h264
 
+import android.content.ContentValues
+import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaFormat
+import android.net.Uri
+import android.os.Environment
+import android.os.ParcelFileDescriptor
+import android.provider.MediaStore
 import android.util.Log
 import android.view.Surface
 import com.pswidersk.cybereyeapp.TAG
+import java.io.FileOutputStream
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 private const val DEFAULT_WIDTH = 1280
-
 private const val DEFAULT_HEIGHT = 720
 
-class H264Decoder(surface: Surface) {
+class H264Decoder(
+    surface: Surface,
+    private val context: Context
+) {
 
     private val codecRef = AtomicReference(createCodec(surface))
     private val nalQueue = LinkedBlockingQueue<ByteArray>(60)
@@ -28,12 +39,71 @@ class H264Decoder(surface: Surface) {
     private var lastSps: ByteArray? = null
     private var lastPps: ByteArray? = null
 
+    private var parcelFd: ParcelFileDescriptor? = null
+    private var outputStream: FileOutputStream? = null
+    private var pendingUri: Uri? = null
+
     private val inputThread = Thread { feedInput() }.apply { name = "H264-input" }
     private val outputThread = Thread { drainOutput() }.apply { name = "H264-output" }
 
     init {
+        setupRecording()
         inputThread.start()
         outputThread.start()
+    }
+
+    private fun setupRecording() {
+        val dateTime =
+            LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH-mm-ss"))
+        val filename = "CyberEye_$dateTime.h264"
+
+        val contentValues = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, filename)
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/CyberEye")
+            put(MediaStore.Video.Media.IS_PENDING, 1)
+        }
+
+        val resolver = context.contentResolver
+        val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, contentValues)
+
+        if (uri != null) {
+            pendingUri = uri
+            val pfd = resolver.openFileDescriptor(uri, "rw")
+            if (pfd != null) {
+                parcelFd = pfd
+                outputStream = FileOutputStream(pfd.fileDescriptor)
+                Log.i(TAG, "Recording started: Movies/CyberEye/$filename")
+            } else {
+                Log.e(TAG, "Failed to open file descriptor for recording")
+            }
+        } else {
+            Log.e(TAG, "Failed to create MediaStore entry for recording")
+        }
+    }
+
+    private fun finalizeRecording() {
+        try {
+            outputStream?.flush()
+            outputStream?.close()
+        } catch (_: Exception) {
+        }
+        try {
+            parcelFd?.close()
+        } catch (_: Exception) {
+        }
+
+        pendingUri?.let { uri ->
+            val contentValues = ContentValues().apply {
+                put(MediaStore.Video.Media.IS_PENDING, 0)
+            }
+            try {
+                context.contentResolver.update(uri, contentValues, null, null)
+                Log.i(TAG, "Recording saved to Movies/CyberEye")
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to finalize recording", e)
+            }
+        }
     }
 
     private fun createCodec(surface: Surface): MediaCodec {
@@ -66,6 +136,7 @@ class H264Decoder(surface: Surface) {
         inputThread.interrupt()
         outputThread.interrupt()
         releaseCodec(codecRef.getAndSet(null))
+        finalizeRecording()
     }
 
     private fun releaseCodec(codec: MediaCodec?) {
@@ -87,8 +158,14 @@ class H264Decoder(surface: Surface) {
                 val type = nalUnit[0].toInt() and 0x1F
 
                 when (type) {
-                    7 -> lastSps = nalUnit
-                    8 -> lastPps = nalUnit
+                    7 -> {
+                        lastSps = nalUnit
+                    }
+
+                    8 -> {
+                        lastPps = nalUnit
+                    }
+
                     5 -> {
                         if (waitingForIdr) {
                             Log.i(TAG, "IDR received, resyncing codec")
@@ -96,10 +173,20 @@ class H264Decoder(surface: Surface) {
                             lastPps?.let { feedToCodec(it, MediaCodec.BUFFER_FLAG_CODEC_CONFIG) }
                             waitingForIdr = false
                         }
+
+                        lastSps?.let { writeNalToFile(it) }
+                        lastPps?.let { writeNalToFile(it) }
+
                         feedToCodec(nalUnit, 0)
+                        writeNalToFile(nalUnit)
                     }
 
-                    else -> if (!waitingForIdr) feedToCodec(nalUnit, 0)
+                    else -> {
+                        if (!waitingForIdr) {
+                            feedToCodec(nalUnit, 0)
+                            writeNalToFile(nalUnit)
+                        }
+                    }
                 }
             } catch (e: Exception) {
                 if (isRunning) Log.e(TAG, "feedInput error", e)
@@ -133,6 +220,16 @@ class H264Decoder(surface: Surface) {
             }
         } catch (e: Exception) {
             if (isRunning) Log.e(TAG, "feedToCodec error", e)
+        }
+    }
+
+    private fun writeNalToFile(nalUnit: ByteArray) {
+        val stream = outputStream ?: return
+        try {
+            stream.write(startCode)
+            stream.write(nalUnit)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to write NAL to file", e)
         }
     }
 
