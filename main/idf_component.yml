@@ -1,10 +1,10 @@
 # https://components.espressif.com/
 dependencies:
   idf:
-    version: 6.0.1
-  espressif/esp_wifi_remote: 1.5.1
-  espressif/cjson: 1.7.19~2
-  espressif/esp_video: 2.1.0
-  espressif/esp_board_manager: 0.5.9
-  espressif/esp_audio_codec: 2.5.0
-  espressif/esp_audio_simple_player: 0.9.6~1
+    version: 6.1.1
+  #espressif/esp_board_manager: 0.7.6
+  # espressif/esp_wifi_remote: 1.5.1
+  # espressif/cjson: 1.7.19~2
+  # espressif/esp_video: 2.1.0
+  # espressif/esp_audio_codec: 2.5.0
+  # espressif/esp_audio_simple_player: 0.9.6~1
