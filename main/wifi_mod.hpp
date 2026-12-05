@@ -288,16 +288,17 @@ namespace wifi
     ESP_LOGI(TAG, "Starting WiFi from saved flash config");
     init();
 
+    // start();
+    
+    // if (get_current_mode() == Mode::NULL_)
+    // {
+    //   ESP_LOGW(TAG, "No saved WiFi config, falling back to AP mode");
+    //   configure_ap();
+    //   start();
+    // }
+    configure_sta({CONFIG_ESP_WIFI_SSID, CONFIG_ESP_WIFI_PASSWORD});
     start();
-
-    if (get_current_mode() == Mode::NULL_)
-    {
-      ESP_LOGW(TAG, "No saved WiFi config, falling back to AP mode");
-      configure_ap();
-      start();
-    }
-
-    wait_for_connection();
+    // wait_for_connection();
   }
 
   inline bool set_mode(Mode mode, StaCredentials credentials)
