@@ -1,17 +1,3 @@
 {
-  "idf.flashType": "UART",
-  "idf.port": "/dev/ttyACM0",
-  "clangd.path": "/home/pswidersk/.espressif/tools/esp-clangd/esp-21.1.3_20260408/esp-clangd/bin/clangd",
-  "clangd.arguments": [
-    "--background-index",
-    "--query-driver=**",
-    "--compile-commands-dir=/home/pswidersk/REPOS/cyber-eye/build"
-  ],
-  "idf.currentSetup": "/home/pswidersk/.espressif/v6.1.1/esp-idf",
-  "idf.customExtraVars": {
-    "IDF_TARGET": "esp32p4",
-    "IDF_EXTRA_ACTIONS_PATH": "/home/pswidersk/REPOS/cyber-eye/managed_components/espressif__esp_board_manager",
-    "ADF_PATH": "/home/pswidersk/.espressif/tools"
-  }
-  
+  "cmake.sourceDirectory": "/home/pswidersk/REPOS/cyber-eye/esp32-p4"
 }
