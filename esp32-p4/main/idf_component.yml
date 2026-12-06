@@ -8,6 +8,3 @@ dependencies:
   espressif/esp_wifi_remote: 1.6.5
 
   # espressif/cjson: 1.7.19~2
-  # espressif/esp_video: 2.1.0
-  # espressif/esp_audio_codec: 2.5.0
-  # espressif/esp_audio_simple_player: 0.9.6~1
