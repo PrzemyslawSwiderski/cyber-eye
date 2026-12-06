@@ -31,6 +31,11 @@ namespace h264_mod
     H264Capture(const H264Capture &) = delete;
     H264Capture &operator=(const H264Capture &) = delete;
 
+    void stop()
+    {
+      cleanup();
+    }
+
     esp_err_t initialize()
     {
       if (!camera_path_)

@@ -114,91 +114,35 @@ iperf -u -c <PC_IP_ADDRESS> -b 6M -l 1400 -i 1 -t 60
 iperf -u -c <PC_IP_ADDRESS> -b 10M -l 1400 -i 1 -t 60
 ```
 
-### UDP testing
+### UDP H.264 RTP
+
+The HTTP server exposes only `/health`. The UDP control server listens on port
+3334 and supports `start`, `stop`, and `reboot`. `start` streams RTP/H.264 to
+the IP address and source port of the command packet, so the control client must
+use the port where it will receive RTP.
+
+The RTP stream uses payload type 96 and a 90 kHz clock. For playback, provide
+an SDP description for the receiver port:
 
 ```
-# Start stream
-echo -n "start" | nc -u 192.168.1.17 3334
-
-# Stop stream
-echo -n "stop" | nc -u 192.168.1.17 3334
-
-# Status
-echo -n "status" | nc -u 192.168.1.17 3334
-
-# Stats
-echo -n "stats" | nc -u 192.168.1.17 3334
-
-nc -u 192.168.1.17 3333
-
-socat UDP-RECV:3333 STDOUT | ffplay -
-
-socat UDP-RECV:3333 STDOUT | ffplay -f h264 -
+v=0
+o=- 0 0 IN IP4 127.0.0.1
+s=Cyber Eye H.264
+c=IN IP4 0.0.0.0
+t=0 0
+m=video 3333 RTP/AVP 96
+a=rtpmap:96 H264/90000
 ```
 
-RTP:
-```
-# Start the streamer on ESP32 (send 'start' command)
-echo -n "start" | nc -u 192.168.1.17 3334
-
-# Play with VLC (on Ubuntu/Linux)
-vlc udp://@:3333
-
-# Or from command line with network cache
-vlc udp://@:3333 --network-caching=300
-vlc rtp://@:3333 --network-caching=300
-
-# Or using ffplay
-ffplay udp://0.0.0.0:3333
-
-
-# Step 1: Check if data is arriving
-nc -ul 3333 -v
-
-# Step 2: Check if it's valid RTP
-ffprobe -v debug -i udp://@:3333
-ffprobe -v debug -i rtp://@:3333
-
-# Step 3: Try playing with minimal logging
-ffplay -loglevel debug -stats udp://@:3333 2>&1 | grep -E "(error|Error|frame|pts)"
-
-# Step 4: Check codec compatibility
-ffprobe -show_streams udp://@:3333 2>&1 | grep codec
-
-# Step 5: Force RTP depacketization
-ffplay -f rtp_mpegts udp://@:3333
-
+Save this as `stream.sdp`, start a UDP client bound to port 3333 and send
+`start` to `<DEVICE_IP>:3334`, then play with:
 
 ```
-
-```
-# Save raw UDP data to file
-timeout 10 nc -ul 3333 > received.h264
-
-# Check if file has data
-ls -lh received.h264
-
-# Analyze the file
-ffprobe received.h264
-hexdump -C received.h264 | head -20
+ffplay -protocol_whitelist file,udp,rtp stream.sdp
 ```
 
-### SDP PLAY
-```
-# start stream bind source to 3333
-echo -n "start" | nc -u -p 3333 192.168.1.17 3334
-
-ffplay -fflags nobuffer \
-       -flags low_delay \
-       -framedrop \
-       -max_delay 500000 \
-       -protocol_whitelist "file,udp,rtp" \
-        stream.sdp
-
-# change quality
-echo -n "quality:30" | nc -u 192.168.1.17 3334
-echo -n "quality:51" | nc -u 192.168.1.17 3334
-```
+Send `stop` or `reboot` to `<DEVICE_IP>:3334` to stop the stream or restart
+the device.
 
 
 ### Video Devices info
