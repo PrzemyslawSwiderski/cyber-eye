@@ -77,6 +77,11 @@ namespace h264_streamer
       return ESP_OK;
     }
 
+    bool is_streaming() const
+    {
+      return stream_active_.load(std::memory_order_acquire);
+    }
+
   private:
     h264_mod::H264Capture camera_;
     int socket_ = -1;

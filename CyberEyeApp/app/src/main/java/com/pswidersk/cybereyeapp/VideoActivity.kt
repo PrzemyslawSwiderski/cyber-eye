@@ -3,14 +3,11 @@ package com.pswidersk.cybereyeapp
 import android.content.ContentValues
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
-import android.graphics.Color
+import android.graphics.SurfaceTexture
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.provider.MediaStore
-import android.view.PixelCopy
-import android.view.SurfaceHolder
-import android.view.SurfaceView
+import android.view.Surface
+import android.view.TextureView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -18,17 +15,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.graphics.createBitmap
 import com.pswidersk.cybereyeapp.h264.H264Decoder
 import com.pswidersk.cybereyeapp.ui.screens.VideoScreen
 import com.pswidersk.cybereyeapp.ui.theme.CyberEyeAppTheme
-import com.pswidersk.cybereyeapp.ui.theme.VideoOverlayTheme.Colors.background
 import java.io.OutputStream
 import java.time.LocalDateTime.now
 import java.time.format.DateTimeFormatter
@@ -37,7 +31,8 @@ class VideoActivity : ComponentActivity() {
 
     private val viewModel: VideoViewModel by viewModels()
     private var h264Decoder: H264Decoder? = null
-    private var surfaceView: SurfaceView? = null
+    private var textureView: TextureView? = null
+    private var decoderSurface: Surface? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,38 +42,62 @@ class VideoActivity : ComponentActivity() {
         setContent {
             CyberEyeAppTheme {
                 val reloadKey by remember { AppState.shouldReloadVideo }
+                val flipVideoVertically by remember { AppState.flipVideoVertically }
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     key(reloadKey) {
                         AndroidView(
                             factory = { ctx ->
-                                SurfaceView(ctx).apply {
-                                    surfaceView = this
-                                    holder.addCallback(object : SurfaceHolder.Callback {
-                                        override fun surfaceCreated(holder: SurfaceHolder) {
-                                            if (h264Decoder != null) return
-                                            h264Decoder = H264Decoder(
-                                                holder.surface,
-                                                this@VideoActivity
-                                            )
-                                            viewModel.startVideo(h264Decoder!!)
-                                        }
+                                TextureView(ctx).apply {
+                                    textureView = this
+                                    surfaceTextureListener =
+                                        object : TextureView.SurfaceTextureListener {
+                                            override fun onSurfaceTextureAvailable(
+                                                surfaceTexture: SurfaceTexture,
+                                                width: Int,
+                                                height: Int
+                                            ) {
+                                                if (h264Decoder != null) return
+                                                val surface = Surface(surfaceTexture)
+                                                decoderSurface = surface
+                                                val decoder = H264Decoder(
+                                                    surface,
+                                                    this@VideoActivity,
+                                                    recordingEnabled = AppState
+                                                        .recordVideoAutomatically.value
+                                                )
+                                                h264Decoder = decoder
+                                                viewModel.startVideo(decoder)
+                                            }
 
-                                        override fun surfaceDestroyed(holder: SurfaceHolder) {
-                                            viewModel.stopVideo()
-                                            h264Decoder?.release()
-                                            h264Decoder = null
-                                        }
+                                            override fun onSurfaceTextureDestroyed(
+                                                surfaceTexture: SurfaceTexture
+                                            ): Boolean {
+                                                viewModel.stopVideo()
+                                                h264Decoder?.release()
+                                                h264Decoder = null
+                                                decoderSurface?.release()
+                                                decoderSurface = null
+                                                textureView = null
+                                                return true
+                                            }
 
-                                        override fun surfaceChanged(
-                                            holder: SurfaceHolder,
-                                            format: Int,
-                                            width: Int,
-                                            height: Int
-                                        ) {
+                                            override fun onSurfaceTextureSizeChanged(
+                                                surface: SurfaceTexture,
+                                                width: Int,
+                                                height: Int
+                                            ) {
+                                            }
+
+                                            override fun onSurfaceTextureUpdated(
+                                                surface: SurfaceTexture
+                                            ) {
+                                            }
                                         }
-                                    })
                                 }
+                            },
+                            update = { view ->
+                                view.scaleY = if (flipVideoVertically) -1f else 1f
                             },
                             modifier = Modifier.fillMaxSize()
                         )
@@ -90,30 +109,16 @@ class VideoActivity : ComponentActivity() {
     }
 
     fun takeScreenshot() {
-        val sv = surfaceView ?: run {
+        val tv = textureView ?: run {
             Toast.makeText(this, "Surface not ready", Toast.LENGTH_SHORT).show()
             return
         }
 
-        takeScreenshotPixelCopy(sv)
-    }
-
-    private fun takeScreenshotPixelCopy(sv: SurfaceView) {
-        val bitmap = createBitmap(sv.width, sv.height)
-
-        PixelCopy.request(sv, bitmap, { result ->
-            if (result == PixelCopy.SUCCESS) {
-                saveBitmapToGallery(bitmap)
-            } else {
-                runOnUiThread {
-                    Toast.makeText(
-                        this,
-                        "Screenshot failed (PixelCopy error $result)",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
-        }, Handler(Looper.getMainLooper()))
+        val bitmap = tv.bitmap ?: run {
+            Toast.makeText(this, "Video not ready", Toast.LENGTH_SHORT).show()
+            return
+        }
+        saveBitmapToGallery(bitmap)
     }
 
     private fun saveBitmapToGallery(bitmap: Bitmap) {

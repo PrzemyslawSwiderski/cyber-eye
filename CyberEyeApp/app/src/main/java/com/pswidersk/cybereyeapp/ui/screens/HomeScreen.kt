@@ -21,6 +21,7 @@ import com.pswidersk.cybereyeapp.ui.components.NetworkDevicesSection
 import com.pswidersk.cybereyeapp.ui.components.IpConnectionSection
 import com.pswidersk.cybereyeapp.ui.components.MusicControlSection
 import com.pswidersk.cybereyeapp.ui.components.SectionDivider
+import com.pswidersk.cybereyeapp.ui.components.VideoControlSection
 import com.pswidersk.cybereyeapp.ui.components.WifiSection
 
 @Composable
@@ -59,6 +60,9 @@ fun HomeScreen(
                 SectionDivider()
 
                 NetworkDevicesSection()
+                SectionDivider()
+
+                VideoControlSection()
                 SectionDivider()
 
                 MusicControlSection()

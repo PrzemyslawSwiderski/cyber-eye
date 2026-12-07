@@ -7,7 +7,6 @@
 #include <cstdio>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "cJSON.h"
 
 namespace tasks
 {
@@ -120,33 +119,6 @@ namespace tasks
     if (free_min < 1024) return "HIGH";
     if (free_min < 2048) return "MODERATE";
     return "OK";
-  }
-
-  // ── JSON output ──────────────────────────────────────────────────────────────
-  inline cJSON *to_json()
-  {
-    auto tasks = snapshot();
-    cJSON *root  = cJSON_CreateObject();
-    cJSON *array = cJSON_CreateArray();
-
-    for (const auto &m : tasks)
-    {
-      cJSON *t = cJSON_CreateObject();
-      cJSON_AddStringToObject(t, "name",           m.name);
-      cJSON_AddStringToObject(t, "state",          state_name(m.state));
-      cJSON_AddNumberToObject(t, "priority",       m.priority);
-      cJSON_AddNumberToObject(t, "base_priority",  m.base_priority);
-      cJSON_AddNumberToObject(t, "core",           m.core_id);
-      cJSON_AddNumberToObject(t, "stack_free_min", m.stack_free_min);
-      cJSON_AddStringToObject(t, "stack_pressure", stack_pressure(m.stack_free_min));
-      cJSON_AddNumberToObject(t, "cpu_percent",    static_cast<double>(m.cpu_percent));
-      cJSON_AddItemToArray(array, t);
-    }
-
-    cJSON_AddNumberToObject(root, "task_count",    tasks.size());
-    cJSON_AddNumberToObject(root, "window_ms",     MEASURE_WINDOW_MS);
-    cJSON_AddItemToObject(root,   "tasks",         array);
-    return root;
   }
 
   // ── text table ───────────────────────────────────────────────────────────────

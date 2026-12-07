@@ -5,9 +5,9 @@
 #include "esp_video_init.h"
 #include "dev_camera.h"
 #include "wifi_mod.hpp"
-#include "http_server_mod.hpp"
 #include "cmd_processor_mod.hpp"
 #include "h264_streamer_mod.hpp"
+#include "tasks_mod.hpp"
 #include "udp_client_mod.hpp"
 
 static const char *TAG = "MAIN";
@@ -45,15 +45,13 @@ extern "C" void app_main(void)
     vTaskDelay(pdMS_TO_TICKS(50));
   }
 
-  ESP_ERROR_CHECK(http_server::start());
-
   h264_streamer::Streamer streamer(camera_device->dev_path);
   const esp_err_t streamer_err = streamer.start();
   if (streamer_err != ESP_OK)
     ESP_LOGE(TAG, "H.264 streamer failed to start: %s", esp_err_to_name(streamer_err));
 
   udp_client::CommandServer udp_commands;
-  cmd_processor::CommandProcessor command_processor(streamer);
+  cmd_processor::CommandProcessor command_processor(streamer, udp_commands);
   const esp_err_t udp_err = udp_commands.start(
       udp_client::CONTROL_PORT, cmd_processor::CommandProcessor::handle_packet,
       &command_processor);
@@ -66,10 +64,12 @@ extern "C" void app_main(void)
 
   ESP_LOGI(TAG, "Cyber Eye ready");
 
+  TickType_t last_report_wake_time = xTaskGetTickCount();
+  const TickType_t report_interval = pdMS_TO_TICKS(5000);
   while (true)
   {
-    // auto tasks_output = tasks::to_table();
-    // ESP_LOGI(TAG, "\n%s", tasks_output.c_str());
-    vTaskDelay(pdMS_TO_TICKS(1000));
+    const std::string tasks_output = tasks::to_table();
+    ESP_LOGI(TAG, "\n%s", tasks_output.c_str());
+    vTaskDelayUntil(&last_report_wake_time, report_interval);
   }
 }

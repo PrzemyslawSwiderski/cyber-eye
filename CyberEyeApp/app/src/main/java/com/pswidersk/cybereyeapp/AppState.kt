@@ -39,6 +39,8 @@ object AppState {
 
     // Video reload trigger
     val shouldReloadVideo = mutableIntStateOf(0)
+    val recordVideoAutomatically = mutableStateOf(false)
+    val flipVideoVertically = mutableStateOf(false)
 
     // Camera settings as a single state object
     val cameraSettings = mutableStateOf(CameraSettings.DEFAULTS)

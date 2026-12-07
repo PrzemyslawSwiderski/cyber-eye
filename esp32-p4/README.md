@@ -32,7 +32,6 @@ The ESP32-P4 supports MIPI-CSI and MIPI-DSI interfaces and enables communication
 
 To prevent weird issues with `sdkconfig` file, always remove it on full clean so that proper default are loaded from the `sdkconfig.defaults` and .
 
-
 ### Littlefs registration issue
 
 ```
@@ -41,67 +40,63 @@ E (00:00:08.485) esp_littlefs: Failed to register Littlefs to "/storage"
 ```
 
 Increase the `CONFIG_VFS_MAX_COUNT` to maximum value:
+
 ```
 CONFIG_VFS_MAX_COUNT=20
 ```
 
-### Video stream perfomance tests
-
-Use `ffplay` for the minimal latency:
-
-```
-ffplay -fflags nobuffer -flags low_delay -framedrop -strict experimental -vf "setpts=0,hflip,vflip" http://192.168.1.17:8080/stream.h264
-```
-
 ### Latency measure
 
-#### IPS:
+#### IPS
 
 ##### NJU network
+
 - Latife -> 192.168.1.12
-- ESP -> 192.168.1.17
+* ESP -> 192.168.1.17
 
 ##### ESP AP mode
+
 - Latife -> 192.168.4.2
-- ESP -> 192.168.4.1
+* ESP -> 192.168.4.1
 
 #### Ping
+
 ping 192.168.1.17
 
 #### Simulate standard RTP/UDP H264 packet (most realistic)
+
 ping -s 1400 -c 100 -i 0.2 192.168.1.17
 
 #### Small packets - if these are clean, it's definitely buffer bloat
+
 ping -s 32 -c 100 -i 0.2 192.168.1.17
 
 #### Iperf
 
-- Run the demo as station mode and join the target AP
-  - `sta_connect <ssid> <password>`
-  - NOTE: the dut is started in station mode by default. If you want to use the dut as softap, please set wifi mode first:
-    - `wifi_mode ap`
-    - `ap_set <dut_ap_ssid> <dut_ap_password>`
+* Run the demo as station mode and join the target AP
+  * `sta_connect <ssid> <password>`
+  * NOTE: the dut is started in station mode by default. If you want to use the dut as softap, please set wifi mode first:
+    * `wifi_mode ap`
+    * `ap_set <dut_ap_ssid> <dut_ap_password>`
 
-- Run iperf as server on AP side (TCP)
-  - `iperf -s -i 3`
+* Run iperf as server on AP side (TCP)
+  * `iperf -s -i 3`
 
-- Run iperf as client on ESP side (TCP)
-  - `iperf -c 192.168.1.12 -i 3 -t 60`
+* Run iperf as client on ESP side (TCP)
+  * `iperf -c 192.168.1.12 -i 3 -t 60`
 
+* Run iperf as server on AP side (UDP)
+  * `iperf -u -s -i 1`
 
-- Run iperf as server on AP side (UDP)
-  - `iperf -u -s -i 1`
+* Run iperf as client on ESP side (UDP)
+  * `iperf -u -c 192.168.1.12 -i 1 -t 60`
 
-- Run iperf as client on ESP side (UDP)
-  - `iperf -u -c 192.168.1.12 -i 1 -t 60`
+* Run iperf as server on ESP side (UDP)
+  * `iperf -u -s -i 1`
 
-
-- Run iperf as server on ESP side (UDP)
-  - `iperf -u -s -i 1`
-
-- Run iperf as client on AP side (UDP)
-  - `iperf -u -c 192.168.1.17 -b 6M -l 1400 -i 1 -t 60 --verbose`
-  - `iperf -u -c 192.168.1.12 -b 6M -l 1400 -i 1 -t 60`
+* Run iperf as client on AP side (UDP)
+  * `iperf -u -c 192.168.1.17 -b 6M -l 1400 -i 1 -t 60 --verbose`
+  * `iperf -u -c 192.168.1.12 -b 6M -l 1400 -i 1 -t 60`
 
 ```
 # 3 Mbps stream (480p/720p HD simulation)
@@ -116,10 +111,12 @@ iperf -u -c <PC_IP_ADDRESS> -b 10M -l 1400 -i 1 -t 60
 
 ### UDP H.264 RTP
 
-The HTTP server exposes only `/health`. The UDP control server listens on port
-3334 and supports `start`, `stop`, and `reboot`. `start` streams RTP/H.264 to
-the IP address and source port of the command packet, so the control client must
-use the port where it will receive RTP.
+The UDP control server listens on port 3334 and supports `start`, `stop`, `info`,
+and `reboot`. `info` replies to the command sender with plain-text status,
+including uptime, temperature, Wi-Fi signal strength, and free heap. `start`
+streams RTP/H.264 to the IP address and source port of the command packet, so
+the control client must use the port where it will receive RTP. The firmware
+does not override the encoder's default bitrate.
 
 The RTP stream uses payload type 96 and a 90 kHz clock. For playback, provide
 an SDP description for the receiver port:
@@ -144,6 +141,11 @@ ffplay -protocol_whitelist file,udp,rtp stream.sdp
 Send `stop` or `reboot` to `<DEVICE_IP>:3334` to stop the stream or restart
 the device.
 
+The P4-to-C6 ESP-Hosted link uses 4-bit SDIO at 40 MHz, with the C6 Wi-Fi
+transmit buffer limit set to 64 and AMPDU transmit enabled with a 32-frame
+Block Ack window. The 40 MHz SDIO clock is retained until 50 MHz is validated
+for signal integrity on this board; existing SDIO queues and host-to-C6
+throttling remain enabled to avoid adding unnecessary latency under load.
 
 ### Video Devices info
 
@@ -216,7 +218,7 @@ javascript.options.mem.gc_compacting=false
 dom.ipc.processCount=1
 ```
 
-### Proper 43 FPS `tasks` output for 
+### Proper 43 FPS `tasks` output for
 
 ```
 I (00:00:07.631) VID_PIPE_NEGO: Success to negotiate 0 format:o_uyy_e_vyy 1280x960 45fps
@@ -255,16 +257,14 @@ I (00:02:15.576) : └───────────────────�
 
 ### OV5647 camera config location -> `managed_components/espressif__esp_cam_sensor/sensors/ov5647/cfg/ov5647_default.json`
 
-
-### SLAVE FIRMWARE UPDATE https://github.com/espressif/esp-hosted-mcu/blob/main/examples/host_performs_slave_ota/README.md
-
+### SLAVE FIRMWARE UPDATE <https://github.com/espressif/esp-hosted-mcu/blob/main/examples/host_performs_slave_ota/README.md>
 
 ### GREP CMD: `grep -r "sdio_read\"" managed_components/espressif__esp_hosted/`
 
-
-## Launching Cyber-Eye console from https://cyber-eye.przemyslaw-swiderski7.workers.dev/
+## Launching Cyber-Eye console from <https://cyber-eye.przemyslaw-swiderski7.workers.dev/>
 
 Ubuntu terminal:
+
 ```bash
 firefox -P dev --no-remote
 ```

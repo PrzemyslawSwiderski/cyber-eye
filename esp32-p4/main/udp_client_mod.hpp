@@ -65,6 +65,27 @@ namespace udp_client
       return ESP_OK;
     }
 
+    esp_err_t send_to(const sockaddr_in &destination, const uint8_t *data, size_t size)
+    {
+      if (socket_ < 0)
+        return ESP_ERR_INVALID_STATE;
+      if (!data || size == 0 || destination.sin_port == 0)
+        return ESP_ERR_INVALID_ARG;
+
+      const int sent = sendto(socket_, data, size, 0,
+                              reinterpret_cast<const sockaddr *>(&destination),
+                              sizeof(destination));
+      if (sent < 0)
+        return log_error("Failed to send UDP response");
+      if (static_cast<size_t>(sent) != size)
+      {
+        ESP_LOGE(TAG, "UDP response sent partially (%d of %u bytes)", sent,
+                 static_cast<unsigned>(size));
+        return ESP_FAIL;
+      }
+      return ESP_OK;
+    }
+
   private:
     int socket_ = -1;
     TaskHandle_t task_ = nullptr;

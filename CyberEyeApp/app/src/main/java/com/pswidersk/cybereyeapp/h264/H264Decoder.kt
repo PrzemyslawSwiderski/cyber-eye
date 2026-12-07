@@ -23,7 +23,8 @@ private const val DEFAULT_HEIGHT = 720
 
 class H264Decoder(
     surface: Surface,
-    private val context: Context
+    private val context: Context,
+    private val recordingEnabled: Boolean = false
 ) {
 
     private val codecRef = AtomicReference(createCodec(surface))
@@ -47,7 +48,7 @@ class H264Decoder(
     private val outputThread = Thread { drainOutput() }.apply { name = "H264-output" }
 
     init {
-        setupRecording()
+        if (recordingEnabled) setupRecording()
         inputThread.start()
         outputThread.start()
     }
