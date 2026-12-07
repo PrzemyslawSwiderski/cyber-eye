@@ -24,7 +24,6 @@ android {
     }
 
     buildTypes {
-
         release {
             isMinifyEnabled = true
             proguardFiles(
@@ -40,6 +39,10 @@ android {
     buildFeatures {
         compose = true
     }
+}
+
+base {
+    archivesName.set("${rootProject.name}-v${android.defaultConfig.versionName}-${android.defaultConfig.versionCode}")
 }
 
 dependencies {
