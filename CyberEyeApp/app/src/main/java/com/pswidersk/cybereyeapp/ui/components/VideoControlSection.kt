@@ -18,7 +18,7 @@ import com.pswidersk.cybereyeapp.AppState
 @Composable
 fun VideoControlSection() {
     val recordVideoAutomatically by AppState.recordVideoAutomatically
-    val flipVideoVertically by AppState.flipVideoVertically
+    val flipVideo by AppState.flipVideo
 
     Column(
         modifier = Modifier
@@ -35,9 +35,9 @@ fun VideoControlSection() {
         )
 
         VideoOption(
-            label = "Flip video vertically",
-            checked = flipVideoVertically,
-            onCheckedChange = { AppState.flipVideoVertically.value = it }
+            label = "Flip video",
+            checked = flipVideo,
+            onCheckedChange = { AppState.flipVideo.value = it }
         )
     }
 }

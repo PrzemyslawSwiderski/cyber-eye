@@ -42,7 +42,7 @@ class VideoActivity : ComponentActivity() {
         setContent {
             CyberEyeAppTheme {
                 val reloadKey by remember { AppState.shouldReloadVideo }
-                val flipVideoVertically by remember { AppState.flipVideoVertically }
+                val flipVideo by remember { AppState.flipVideo }
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     key(reloadKey) {
@@ -97,7 +97,9 @@ class VideoActivity : ComponentActivity() {
                                 }
                             },
                             update = { view ->
-                                view.scaleY = if (flipVideoVertically) -1f else 1f
+                                val scale = if (flipVideo) -1f else 1f
+                                view.scaleX = scale
+                                view.scaleY = scale
                             },
                             modifier = Modifier.fillMaxSize()
                         )
